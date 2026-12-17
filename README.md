@@ -83,3 +83,17 @@ Computer Science Engineering Student
 ---
 
 ⭐ If you find this project interesting, feel free to explore the repository!
+
+## 📸 Application Preview
+
+### 1. Home Page
+![Home Page](screenshots/home.png)
+
+### 2. Translation Input
+![Translation Input](screenshots/input.png)
+
+### 3. Translation Result
+![Translation Result](screenshots/translation.png)
+
+### 4. Translation History
+![Translation History](screenshots/history.png)
