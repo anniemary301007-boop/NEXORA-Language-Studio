@@ -1,8 +1,52 @@
 
 import streamlit as st
 import argostranslate.translate as translate
+import argostranslate.package as package
 import html
 from datetime import datetime
+
+
+# ==========================================
+# LANGUAGE MODEL INSTALLATION
+# ==========================================
+
+@st.cache_resource
+def install_language_models():
+
+    package.update_package_index()
+    available_packages = package.get_available_packages()
+
+    required_pairs = [
+        ("en", "hi"),
+        ("en", "fr")
+    ]
+
+    for from_code, to_code in required_pairs:
+
+        installed_translation = translate.get_translation_from_codes(
+            from_code,
+            to_code
+        )
+
+        if installed_translation is None:
+
+            matching_packages = [
+                p for p in available_packages
+                if p.from_code == from_code
+                and p.to_code == to_code
+            ]
+
+            if not matching_packages:
+                raise Exception(
+                    f"Language model not found: {from_code} to {to_code}"
+                )
+
+            download_path = matching_packages[0].download()
+
+            package.install_from_path(download_path)
+
+    return True
+
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -13,6 +57,7 @@ st.set_page_config(
     page_icon="🌍",
     layout="wide"
 )
+
 
 # ==========================================
 # SESSION STATE
@@ -30,6 +75,7 @@ for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
+
 # ==========================================
 # LANGUAGE CONFIGURATION
 # ==========================================
@@ -44,6 +90,7 @@ supported_pairs = [
     ("English", "Hindi"),
     ("English", "French")
 ]
+
 
 # ==========================================
 # HTML RENDER FUNCTION
@@ -904,10 +951,21 @@ if translate_clicked:
 
     else:
         try:
-            translated_text = translate.translate(
-                text_to_translate,
+            with st.spinner("Preparing translation engine..."):
+                install_language_models()
+
+            translation = translate.get_translation_from_codes(
                 languages[source],
                 languages[target]
+            )
+
+            if translation is None:
+                raise Exception(
+                    "Translation model is not available."
+                )
+
+            translated_text = translation.translate(
+                text_to_translate
             )
 
             st.session_state.translation_result = translated_text
