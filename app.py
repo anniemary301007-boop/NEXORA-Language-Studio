@@ -23,29 +23,107 @@ def install_language_models():
 
     for from_code, to_code in required_pairs:
 
-        installed_translation = translate.get_translation_from_codes(
-            from_code,
-            to_code
+        installed_languages = translate.get_installed_languages()
+
+        from_lang = next(
+            (lang for lang in installed_languages
+             if lang.code == from_code),
+            None
         )
 
-        if installed_translation is None:
+        to_lang = next(
+            (lang for lang in installed_languages
+             if lang.code == to_code),
+            None
+        )
 
-            matching_packages = [
-                p for p in available_packages
-                if p.from_code == from_code
-                and p.to_code == to_code
-            ]
+        if from_lang is not None and to_lang is not None:
 
-            if not matching_packages:
-                raise Exception(
-                    f"Language model not found: {from_code} to {to_code}"
-                )
+            existing_translation = from_lang.get_translation(to_lang)
 
-            download_path = matching_packages[0].download()
+            if existing_translation is not None:
+                continue
 
-            package.install_from_path(download_path)
+        matching_packages = [
+            p for p in available_packages
+            if p.from_code == from_code
+            and p.to_code == to_code
+        ]
+
+        if not matching_packages:
+            raise Exception(
+                f"Language model not found: {from_code} to {to_code}"
+            )
+
+        download_path = matching_packages[0].download()
+
+        package.install_from_path(download_path)
+
+    # Verify installed models
+
+    installed_languages = translate.get_installed_languages()
+
+    for from_code, to_code in required_pairs:
+
+        from_lang = next(
+            (lang for lang in installed_languages
+             if lang.code == from_code),
+            None
+        )
+
+        to_lang = next(
+            (lang for lang in installed_languages
+             if lang.code == to_code),
+            None
+        )
+
+        if from_lang is None or to_lang is None:
+            raise Exception(
+                f"Language installation incomplete: {from_code} to {to_code}"
+            )
+
+        if from_lang.get_translation(to_lang) is None:
+            raise Exception(
+                f"Translation model unavailable: {from_code} to {to_code}"
+            )
 
     return True
+
+
+def get_translation_model(from_code, to_code):
+
+    installed_languages = translate.get_installed_languages()
+
+    from_lang = next(
+        (lang for lang in installed_languages
+         if lang.code == from_code),
+        None
+    )
+
+    to_lang = next(
+        (lang for lang in installed_languages
+         if lang.code == to_code),
+        None
+    )
+
+    if from_lang is None:
+        raise Exception(
+            f"Source language {from_code} is not installed."
+        )
+
+    if to_lang is None:
+        raise Exception(
+            f"Target language {to_code} is not installed."
+        )
+
+    translation = from_lang.get_translation(to_lang)
+
+    if translation is None:
+        raise Exception(
+            f"No translation model available for {from_code} to {to_code}."
+        )
+
+    return translation
 
 
 # ==========================================
@@ -934,39 +1012,42 @@ if translate_clicked:
     text_to_translate = st.session_state.input_text.strip()
 
     if not text_to_translate:
+
         st.warning(
             "Please enter some text before translating."
         )
 
     elif source == target:
+
         st.warning(
             "Please choose two different languages."
         )
 
     elif (source, target) not in supported_pairs:
+
         st.error(
             f"{source} to {target} translation is not installed yet. "
             "Currently, English to Hindi and English to French are supported."
         )
 
     else:
+
         try:
+
             with st.spinner("Preparing translation engine..."):
+
                 install_language_models()
 
-            translation = translate.get_translation_from_codes(
-                languages[source],
-                languages[target]
-            )
-
-            if translation is None:
-                raise Exception(
-                    "Translation model is not available."
+                translation = get_translation_model(
+                    languages[source],
+                    languages[target]
                 )
 
-            translated_text = translation.translate(
-                text_to_translate
-            )
+            with st.spinner("Translating your text..."):
+
+                translated_text = translation.translate(
+                    text_to_translate
+                )
 
             st.session_state.translation_result = translated_text
 
@@ -988,8 +1069,12 @@ if translate_clicked:
             )
 
         except Exception as error:
+
             st.session_state.translation_result = ""
-            st.error(f"Translation Error: {error}")
+
+            st.error(
+                f"Translation Error: {error}"
+            )
 
 
 # ==========================================
